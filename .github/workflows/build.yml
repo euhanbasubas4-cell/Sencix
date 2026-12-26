@@ -1,0 +1,59 @@
+name: Build Sentinels
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Sentinels
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Find Maven Project
+        id: project
+        shell: bash
+        run: |
+          echo "Repository files:"
+          find . -maxdepth 5 -type f | head -200
+
+          POM=$(find . \
+            -type f \
+            -name pom.xml \
+            -not -path './.git/*' \
+            -print -quit)
+
+          if [ -z "$POM" ]; then
+            echo "::error::No pom.xml found in repository."
+            echo "Make sure you uploaded the Sentinels Maven source code."
+            exit 1
+          fi
+
+          echo "pom=$POM" >> "$GITHUB_OUTPUT"
+          echo "Found Maven project: $POM"
+
+      - name: Build Sentinels
+        run: mvn -B -ntp -f "${{ steps.project.outputs.pom }}" clean package
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sentinels-Paper-26.2
+          path: '**/target/*.jar'
+          if-no-files-found: error
+          retention-days: 14
